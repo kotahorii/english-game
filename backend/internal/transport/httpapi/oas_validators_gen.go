@@ -650,6 +650,8 @@ func (s WordStatus) Validate() error {
 		return nil
 	case "generating":
 		return nil
+	case "generated":
+		return nil
 	case "active":
 		return nil
 	case "blocked":

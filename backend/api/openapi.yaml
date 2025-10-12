@@ -402,7 +402,7 @@ components:
           $ref: "#/components/schemas/ReviewCardSummary"
     WordStatus:
       type: string
-      enum: [draft, generating, active, blocked]
+      enum: [draft, generating, generated, active, blocked]
     WordContent:
       type: object
       nullable: true

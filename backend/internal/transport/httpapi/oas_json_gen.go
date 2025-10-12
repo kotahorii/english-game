@@ -4781,6 +4781,8 @@ func (s *WordStatus) Decode(d *jx.Decoder) error {
 		*s = WordStatusDraft
 	case WordStatusGenerating:
 		*s = WordStatusGenerating
+	case WordStatusGenerated:
+		*s = WordStatusGenerated
 	case WordStatusActive:
 		*s = WordStatusActive
 	case WordStatusBlocked:

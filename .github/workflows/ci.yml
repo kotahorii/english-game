@@ -19,10 +19,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Setup Go (LTS)
+      - name: Setup Go 1.25
         uses: actions/setup-go@v6
         with:
-          go-version: "stable"
+          go-version: "1.25"
           check-latest: true
 
       - name: Run Go build
@@ -41,10 +41,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Setup Go (LTS)
+      - name: Setup Go 1.25
         uses: actions/setup-go@v6
         with:
-          go-version: "stable"
+          go-version: "1.25"
           check-latest: true
 
       - name: Run golangci-lint (v2)
@@ -52,6 +52,7 @@ jobs:
         with:
           version: v2.5.0
           working-directory: backend
+          install-mode: goinstall
 
   go-test:
     name: Go LTS Tests
@@ -60,10 +61,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Setup Go (LTS)
+      - name: Setup Go 1.25
         uses: actions/setup-go@v6
         with:
-          go-version: "stable"
+          go-version: "1.25"
           check-latest: true
 
       - name: Run Go tests

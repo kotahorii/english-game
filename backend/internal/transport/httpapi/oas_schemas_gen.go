@@ -2659,6 +2659,7 @@ type WordStatus string
 const (
 	WordStatusDraft      WordStatus = "draft"
 	WordStatusGenerating WordStatus = "generating"
+	WordStatusGenerated  WordStatus = "generated"
 	WordStatusActive     WordStatus = "active"
 	WordStatusBlocked    WordStatus = "blocked"
 )
@@ -2668,6 +2669,7 @@ func (WordStatus) AllValues() []WordStatus {
 	return []WordStatus{
 		WordStatusDraft,
 		WordStatusGenerating,
+		WordStatusGenerated,
 		WordStatusActive,
 		WordStatusBlocked,
 	}
@@ -2679,6 +2681,8 @@ func (s WordStatus) MarshalText() ([]byte, error) {
 	case WordStatusDraft:
 		return []byte(s), nil
 	case WordStatusGenerating:
+		return []byte(s), nil
+	case WordStatusGenerated:
 		return []byte(s), nil
 	case WordStatusActive:
 		return []byte(s), nil
@@ -2697,6 +2701,9 @@ func (s *WordStatus) UnmarshalText(data []byte) error {
 		return nil
 	case WordStatusGenerating:
 		*s = WordStatusGenerating
+		return nil
+	case WordStatusGenerated:
+		*s = WordStatusGenerated
 		return nil
 	case WordStatusActive:
 		*s = WordStatusActive
