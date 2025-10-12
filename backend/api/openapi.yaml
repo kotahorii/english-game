@@ -1,0 +1,681 @@
+openapi: 3.1.0
+info:
+  title: Unknown Vocabulary Review API
+  version: 0.1.0
+  summary: API contract for the vocabulary learning application described in user_prd.md and design_doc.md.
+  description: |
+    このOpenAPI仕様は、未知語復習アプリのMVP向けバックエンドHTTP APIを定義します。
+    ユーザーが単語を登録し、AI生成された解説で復習し、人気単語を共有する体験を支援します。
+servers:
+  - url: https://api.dev.example.com
+    description: 仮のステージング環境
+  - url: http://localhost:8080
+    description: ローカル開発サーバー
+security:
+  - BearerAuth: []
+tags:
+  - name: Words
+    description: 単語登録とAI生成管理
+  - name: Review
+    description: 復習セッションと回答処理
+  - name: Progress
+    description: 学習状況サマリー閲覧
+  - name: Social
+    description: 人気単語共有とモデレーション
+  - name: Quotas
+    description: 無料・有料枠の照会
+paths:
+  /v1/words:
+    post:
+      operationId: createWord
+      summary: 単語を登録しAI生成ジョブをキューに追加
+      tags: [Words]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WordCreateRequest"
+            examples:
+              simple:
+                summary: 最小入力
+                value:
+                  lemma: procrastinate
+                  tags:
+                    - verb
+      responses:
+        "201":
+          description: 単語の登録と生成ジョブ起票が完了
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WordEntry"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: 同一語の重複登録が検出された場合
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /v1/words/{wordId}:
+    parameters:
+      - $ref: "#/components/parameters/WordIdPath"
+    get:
+      operationId: getWord
+      summary: 単語の最新情報を取得
+      tags: [Words]
+      responses:
+        "200":
+          description: 単語と最新生成結果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WordEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/words/{wordId}/regen:
+    parameters:
+      - $ref: "#/components/parameters/WordIdPath"
+    post:
+      operationId: requestRegeneration
+      summary: 指定単語のAI再生成を要求
+      tags: [Words]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegenerateRequest"
+      responses:
+        "202":
+          description: 再生成ジョブが受付済み
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerationSummary"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: 再生成枠が不足している場合
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/review/next:
+    get:
+      operationId: getNextReviewSet
+      summary: 復習セッション用の問題セットを取得
+      tags: [Review]
+      parameters:
+        - in: query
+          name: limit
+          description: 返却する問題数（既定は10）
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+        - in: query
+          name: modes
+          description: 取得したい出題モードのフィルター
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/ReviewMode"
+            style: form
+            explode: false
+      responses:
+        "200":
+          description: 新しい復習セッション
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewSession"
+        "204":
+          description: 復習対象のカードがない場合
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/review/{sessionId}/answer:
+    parameters:
+      - $ref: "#/components/parameters/SessionIdPath"
+    post:
+      operationId: submitReviewAnswer
+      summary: 復習セッションの解答を送信
+      tags: [Review]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewAnswerRequest"
+      responses:
+        "200":
+          description: 解答結果と進捗
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewAnswerResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: セッションの整合性エラー（期限切れなど）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /v1/progress/summary:
+    get:
+      operationId: getProgressSummary
+      summary: スコアやストリークの要約情報
+      tags: [Progress]
+      responses:
+        "200":
+          description: 進捗メトリクス
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/popular:
+    get:
+      operationId: getPopularWords
+      summary: 人気単語のランキングを取得
+      tags: [Social]
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - in: query
+          name: since
+          description: 集計対象の開始日時（ISO 8601）
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: 人気の単語一覧
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PopularWord"
+                  nextCursor:
+                    type: string
+                    nullable: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/words/{wordId}/like:
+    parameters:
+      - $ref: "#/components/parameters/WordIdPath"
+    post:
+      operationId: likeWord
+      summary: 人気単語に「いいね」を付与
+      tags: [Social]
+      responses:
+        "200":
+          description: いいね状態
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: unlikeWord
+      summary: 付与した「いいね」を取り消し
+      tags: [Social]
+      responses:
+        "200":
+          description: いいね状態
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/words/{wordId}/report:
+    parameters:
+      - $ref: "#/components/parameters/WordIdPath"
+    post:
+      operationId: reportWord
+      summary: 不適切な単語を通報
+      tags: [Social]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportWordRequest"
+      responses:
+        "202":
+          description: 通報が受付済み
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/quotas:
+    get:
+      operationId: getQuotaSummary
+      summary: 再生成や登録数の残枠を取得
+      tags: [Quotas]
+      responses:
+        "200":
+          description: 現在のクォータ情報
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotaSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    WordIdPath:
+      name: wordId
+      in: path
+      required: true
+      description: 単語エントリのUUID
+      schema:
+        type: string
+        format: uuid
+    SessionIdPath:
+      name: sessionId
+      in: path
+      required: true
+      description: 復習セッションのUUID
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Unauthorized:
+      description: 認証が必要です
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ValidationError:
+      description: 入力バリデーションエラー
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ErrorResponse"
+              - type: object
+                properties:
+                  details:
+                    type: array
+                    description: フィールドごとのエラーメッセージ
+                    items:
+                      type: object
+                      properties:
+                        field:
+                          type: string
+                        message:
+                          type: string
+    NotFound:
+      description: 指定リソースが存在しません
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+  schemas:
+    WordCreateRequest:
+      type: object
+      required: [lemma]
+      properties:
+        lemma:
+          type: string
+          description: 登録したい英単語の原形
+          minLength: 1
+        tags:
+          type: array
+          description: カテゴリや品詞などの文字列タグ
+          items:
+            type: string
+            maxLength: 32
+        notes:
+          type: string
+          description: 任意のメモ。将来のUIで表示
+          maxLength: 200
+    WordEntry:
+      type: object
+      required:
+        - id
+        - lemma
+        - status
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        lemma:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: "#/components/schemas/WordStatus"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        latestContent:
+          $ref: "#/components/schemas/WordContent"
+        generation:
+          $ref: "#/components/schemas/GenerationSummary"
+        reviewCard:
+          $ref: "#/components/schemas/ReviewCardSummary"
+    WordStatus:
+      type: string
+      enum: [draft, generating, active, blocked]
+    WordContent:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        englishDefinition:
+          type: string
+        japaneseTranslation:
+          type: string
+        exampleSentence:
+          type: string
+        exampleSentenceJa:
+          type: string
+        cefrLevel:
+          type: string
+          nullable: true
+        qualityScore:
+          type: number
+          format: float
+          nullable: true
+        generatedAt:
+          type: string
+          format: date-time
+    GenerationSummary:
+      type: object
+      nullable: true
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/GenerationStatus"
+        attempt:
+          type: integer
+          minimum: 1
+        errorCode:
+          type: string
+          nullable: true
+        retryAfter:
+          type: string
+          format: date-time
+          nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+    GenerationStatus:
+      type: string
+      enum: [pending, running, completed, failed, blocked]
+    RegenerateRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: ユーザーが再生成を希望する理由
+          maxLength: 200
+        force:
+          type: boolean
+          description: 既存生成結果が良好でも再生成するフラグ（有料のみ想定）
+    ReviewSession:
+      type: object
+      required: [sessionId, expiresAt, totalQuestions, questions]
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        totalQuestions:
+          type: integer
+        remainingQuestions:
+          type: integer
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewQuestion"
+    ReviewQuestion:
+      type: object
+      required: [questionId, wordEntryId, mode, prompt]
+      properties:
+        questionId:
+          type: string
+          format: uuid
+        wordEntryId:
+          type: string
+          format: uuid
+        mode:
+          $ref: "#/components/schemas/ReviewMode"
+        prompt:
+          type: string
+        promptAudioUrl:
+          type: string
+          format: uri
+          nullable: true
+        choices:
+          type: array
+          description: 選択式問題の場合の選択肢
+          items:
+            type: string
+        answerLength:
+          type: integer
+          description: 穴埋め問題の回答文字数ヒント
+          nullable: true
+    ReviewMode:
+      type: string
+      enum: [definition, cloze, multiple_choice]
+    ReviewAnswerRequest:
+      type: object
+      required: [questionId]
+      properties:
+        questionId:
+          type: string
+          format: uuid
+        submittedAnswer:
+          description: ユーザーの回答内容。モードに応じて文字列または選択肢ID
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+        durationMs:
+          type: integer
+          minimum: 0
+        confidence:
+          type: integer
+          description: ユーザー自己評価（1〜5）
+          minimum: 1
+          maximum: 5
+    ReviewAnswerResponse:
+      type: object
+      required: [questionId, correct]
+      properties:
+        questionId:
+          type: string
+          format: uuid
+        correct:
+          type: boolean
+        correctAnswer:
+          type: string
+        scoreDelta:
+          type: integer
+        nextDueAt:
+          type: string
+          format: date-time
+          nullable: true
+        session:
+          type: object
+          properties:
+            sessionId:
+              type: string
+              format: uuid
+            remainingQuestions:
+              type: integer
+            completed:
+              type: boolean
+            totalCorrect:
+              type: integer
+    ReviewCardSummary:
+      type: object
+      nullable: true
+      properties:
+        nextReviewAt:
+          type: string
+          format: date-time
+        difficulty:
+          type: number
+          format: float
+        consecutiveCorrect:
+          type: integer
+    ProgressSummary:
+      type: object
+      properties:
+        currentScore:
+          type: integer
+        totalWords:
+          type: integer
+        activeWords:
+          type: integer
+        dailyStreak:
+          type: integer
+        longestStreak:
+          type: integer
+        lastSessionAt:
+          type: string
+          format: date-time
+          nullable: true
+        weeklySessions:
+          type: integer
+        accuracyRate:
+          type: number
+          format: float
+          description: 直近7日間の正答率（0〜1）
+        regenUsage:
+          $ref: "#/components/schemas/QuotaUsage"
+    PopularWord:
+      type: object
+      required: [wordEntryId, lemma, likes]
+      properties:
+        wordEntryId:
+          type: string
+          format: uuid
+        lemma:
+          type: string
+        englishDefinition:
+          type: string
+        japaneseTranslation:
+          type: string
+        likes:
+          type: integer
+        likedByUser:
+          type: boolean
+        sourceUser:
+          type: object
+          nullable: true
+          properties:
+            displayName:
+              type: string
+            anonymized:
+              type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    LikeResponse:
+      type: object
+      properties:
+        liked:
+          type: boolean
+        likes:
+          type: integer
+    ReportWordRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [spam, inappropriate, incorrect, other]
+        details:
+          type: string
+          maxLength: 500
+    QuotaSummary:
+      type: object
+      properties:
+        regen:
+          $ref: "#/components/schemas/QuotaUsage"
+        wordLimit:
+          $ref: "#/components/schemas/QuotaUsage"
+    QuotaUsage:
+      type: object
+      properties:
+        used:
+          type: integer
+        remaining:
+          type: integer
+        limit:
+          type: integer
+        periodEndsAt:
+          type: string
+          format: date-time
+          nullable: true
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        traceId:
+          type: string
+          nullable: true

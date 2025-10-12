@@ -1,33 +1,29 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-- `backend/` — Go API service (handlers, `sqlc` queries under `internal/db`, background workers in `internal/jobs`).
-- `app/` — Flutter client (`lib/` for features, `test/` for widget/unit specs, `assets/` for localization strings).
-- `docs/` — Product references such as `user_prd.md` and `design_doc.md`; keep architectural updates here. Add supporting figures under `docs/assets/`.
-- Root configuration: `go.mod`, `pubspec.yaml`, `.env.example`, and generator configs (`sqlc.yaml`, `ogen.yaml`).
+- `backend/` holds the Go service. Keep entry points in `cmd/`, cross-cutting logic under `internal/`, and domain aggregates within `internal/domain/`.
+- `design_doc.md` and `user_prd.md` at the repository root track product context; add any new planning docs alongside them.
+- Place generated artifacts (e.g., `sqlc`, `ogen`) inside `backend/internal/` folders that match their usage. Do not commit build outputs or local caches.
 
 ## Build, Test, and Development Commands
-- Go API: `go run ./cmd/api` starts the development server with hot reload via `air` if installed.
-- SQL layer: `sqlc generate` refreshes typed query code after editing migrations.
-- Flutter app: `flutter run --flavor dev` launches on the default emulator; use `flutter pub get` before the first run.
-- Combined lint: `make lint` (or run `golangci-lint run ./...` and `flutter analyze`) to ensure style compliance before pushing.
+- Bootstrap: `cd backend && go mod tidy` keeps dependencies in sync; run it after adding imports.
+- Build smoke test: `cd backend && go build ./...` should succeed on every branch.
+- Runtime check: `cd backend && go run ./cmd/api` starts the HTTP server on the default port.
+- Continuous integration uses Go 1.25 LTS; replicate locally with `GOTOOLCHAIN=go1.25.0` when regressions are suspected.
 
 ## Coding Style & Naming Conventions
-- Go: format with `gofmt`/`goimports`; package names should stay lowercase and descriptive (`review`, `generation`).
-- Dart: enforce `dart format` and prefer UpperCamelCase for classes, lowerCamelCase for methods/fields.
-- Files follow feature-first naming (`review_session_controller.dart`, `generation_job_service.go`).
+- Format Go code with `gofmt` (or `go fmt ./...`); import grouping should follow `goimports`.
+- Package names stay lowercase nouns (`review`, `generation`, `billing`). Files mirror the main type they expose (e.g., `review.go` for `Review` aggregate).
+- Keep domain IDs close to their aggregates; shared identifiers live in a dedicated helper only when reused across bounded contexts.
+- Document non-obvious rules with short comments above the relevant type or function.
 
 ## Testing Guidelines
-- Backend: `go test ./...` must pass; integration tests live under `backend/test/` with `_integration_test.go` suffix.
-- Flutter: `flutter test` for unit/widget specs; golden tests store snapshots in `app/test/goldens/`.
-- Aim for ≥80% coverage on core packages (`internal/review`, `lib/features/review`). Record gaps in PR notes when unavoidable.
+- Preferred entry point is `go test ./...` from `backend/`. Organize fast unit tests alongside packages and mark integration suites with `_integration_test.go`.
+- Add table-driven tests for validation logic (e.g., word scheduling, billing thresholds). Record decisions in the test name using the `Scenario/Expect` pattern.
+- When adding new modules, include a smoke test to prevent accidental nil-pointer regressions even before infrastructure is wired up.
 
 ## Commit & Pull Request Guidelines
-- Use conventional prefixes (`feat:`, `fix:`, `docs:`) and keep subject lines ≤72 characters.
-- Rebase onto `main` before opening a PR; describe scope, testing performed, and any follow-up tickets.
-- Attach screenshots or screen recordings for UI-affecting changes; include API contract diffs when `ogen` schema changes.
-
-## Tooling & Automation Notes
-- Regenerate OpenAPI stubs with `ogen --config ogen.yaml api.yaml`; commit the generated code to keep CI reproducible.
-- Database migrations live under `backend/migrations/`; run `golang-migrate up` locally before pushing.
-- Secrets stay out of the repo—populate `.env.local` and rely on platform-specific secret stores in production.
+- Follow the existing history: short, imperative subjects (`Add`, `Fix`, `Refactor`) with additional detail in the body if needed.
+- Branches should derive from `main`; rebase before opening a PR to satisfy branch protection.
+- PR descriptions must state intent, outline manual/automated test results, and mention any follow-on tasks. Link to `design_doc.md` sections when architecture changes.
+- Request at least one reviewer; if you lack merge rights, flag maintainers via GitHub assignment. Attach console output or screenshots when behavior changes.

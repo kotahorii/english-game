@@ -1,5 +1,5 @@
 # Go build cache (use GOCACHE within repo when running builds locally)
-backend/.gocache/
+backend/.cache/
 
 # Go build artifacts / binaries
 backend/bin/
