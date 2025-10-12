@@ -26,9 +26,9 @@ jobs:
           check-latest: true
 
       - name: Run Go tests
-        working-directory: backend
         run: |
-          if [ -f go.mod ]; then
+          if [ -d backend ] && [ -f backend/go.mod ]; then
+            cd backend
             go test ./...
           else
             echo "Skipping Go tests: backend/go.mod not found"
