@@ -1,3 +1,4 @@
+// Package domain holds the vocabulary application's core aggregates.
 package domain
 
 import "time"
@@ -18,18 +19,24 @@ type ReviewDifficulty uint8
 type ReviewQuestionMode string
 
 const (
+	// ReviewQuestionModeDefinition surfaces definition recall questions.
 	ReviewQuestionModeDefinition ReviewQuestionMode = "definition"
-	ReviewQuestionModeCloze      ReviewQuestionMode = "cloze"
-	ReviewQuestionModeMultiple   ReviewQuestionMode = "multiple_choice"
+	// ReviewQuestionModeCloze uses fill-in-the-blank prompts.
+	ReviewQuestionModeCloze ReviewQuestionMode = "cloze"
+	// ReviewQuestionModeMultiple uses multiple-choice answers.
+	ReviewQuestionModeMultiple ReviewQuestionMode = "multiple_choice"
 )
 
 // ReviewResult stores the outcome recorded per question.
 type ReviewResult string
 
 const (
-	ReviewResultCorrect   ReviewResult = "correct"
+	// ReviewResultCorrect marks a correctly answered question.
+	ReviewResultCorrect ReviewResult = "correct"
+	// ReviewResultIncorrect marks an incorrectly answered question.
 	ReviewResultIncorrect ReviewResult = "incorrect"
-	ReviewResultSkipped   ReviewResult = "skipped"
+	// ReviewResultSkipped marks a skipped question.
+	ReviewResultSkipped ReviewResult = "skipped"
 )
 
 // ReviewCard represents spaced-repetition metadata tied to a word entry.
