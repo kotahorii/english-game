@@ -1,0 +1,41 @@
+version: "2"
+
+run:
+  timeout: 5m
+  go: "1.25"
+  allow-parallel-runners: true
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - revive
+    - staticcheck
+    - unused
+  settings:
+    govet:
+      enable:
+        - shadow
+  exclusions:
+    paths:
+      - '^internal/transport/httpapi/'
+    generated: strict
+
+formatters:
+  enable:
+    - gofmt
+  settings:
+    gofmt:
+      simplify: true
+
+output:
+  formats:
+    text:
+      path: stdout
+      print-issued-lines: true
+      print-linter-name: true
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

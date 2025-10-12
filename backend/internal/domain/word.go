@@ -1,3 +1,4 @@
+// Package domain holds the vocabulary application's core aggregates.
 package domain
 
 import "time"
@@ -12,10 +13,14 @@ type WordContentID string
 type WordStatus string
 
 const (
-	WordStatusDraft     WordStatus = "draft"
+	// WordStatusDraft indicates the entry was created but not yet generated.
+	WordStatusDraft WordStatus = "draft"
+	// WordStatusGenerated indicates AI content has been generated for review.
 	WordStatusGenerated WordStatus = "generated"
-	WordStatusActive    WordStatus = "active"
-	WordStatusBlocked   WordStatus = "blocked"
+	// WordStatusActive indicates the entry is ready to review regularly.
+	WordStatusActive WordStatus = "active"
+	// WordStatusBlocked indicates the entry is blocked due to policy or abuse.
+	WordStatusBlocked WordStatus = "blocked"
 )
 
 // WordEntry is the root aggregate for a user-submitted vocabulary item.

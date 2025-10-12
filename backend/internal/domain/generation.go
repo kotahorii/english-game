@@ -1,3 +1,4 @@
+// Package domain holds the vocabulary application's core aggregates.
 package domain
 
 import "time"
@@ -9,22 +10,32 @@ type GenerationJobID string
 type GenerationJobStatus string
 
 const (
-	GenerationJobPending    GenerationJobStatus = "pending"
+	// GenerationJobPending indicates the job is waiting for worker pickup.
+	GenerationJobPending GenerationJobStatus = "pending"
+	// GenerationJobProcessing indicates generation is currently running.
 	GenerationJobProcessing GenerationJobStatus = "processing"
-	GenerationJobSucceeded  GenerationJobStatus = "succeeded"
-	GenerationJobFailed     GenerationJobStatus = "failed"
-	GenerationJobBlocked    GenerationJobStatus = "blocked"
+	// GenerationJobSucceeded indicates the job completed successfully.
+	GenerationJobSucceeded GenerationJobStatus = "succeeded"
+	// GenerationJobFailed indicates the job ended with a retryable failure.
+	GenerationJobFailed GenerationJobStatus = "failed"
+	// GenerationJobBlocked indicates the job is blocked pending manual action.
+	GenerationJobBlocked GenerationJobStatus = "blocked"
 )
 
 // GenerationErrorCode categorises failure reasons surfaced to users.
 type GenerationErrorCode string
 
 const (
-	GenerationErrorNone            GenerationErrorCode = ""
+	// GenerationErrorNone means no error has occurred.
+	GenerationErrorNone GenerationErrorCode = ""
+	// GenerationErrorModerationBlock indicates content moderation rejected output.
 	GenerationErrorModerationBlock GenerationErrorCode = "moderation_block"
-	GenerationErrorQuotaExceeded   GenerationErrorCode = "quota_exceeded"
-	GenerationErrorProvider        GenerationErrorCode = "provider_error"
-	GenerationErrorUnknown         GenerationErrorCode = "unknown"
+	// GenerationErrorQuotaExceeded indicates the user exceeded generation quota.
+	GenerationErrorQuotaExceeded GenerationErrorCode = "quota_exceeded"
+	// GenerationErrorProvider indicates the AI provider returned an error.
+	GenerationErrorProvider GenerationErrorCode = "provider_error"
+	// GenerationErrorUnknown indicates the failure reason could not be classified.
+	GenerationErrorUnknown GenerationErrorCode = "unknown"
 )
 
 // GenerationJob tracks async content generation work.
